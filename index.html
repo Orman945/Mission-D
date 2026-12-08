@@ -43,18 +43,23 @@
         <p><kbd>↓</kbd> SMASH cracked blocks in front of you (or under you).</p>
         <p>Walk into crates to <b>push</b> them. Only you are strong enough.</p></div>
     </div>
-    <p>Pads open gates of the same color while something heavy sits on them. You can stand on each other's heads. <b>Both</b> players must reach the door.</p>
-    <p class="small">⭐ Clear a room = 1 star. Beat the silver time = 2. Beat the gold time = 3. <kbd>R</kbd> retries a room, <kbd>Esc</kbd> pauses.</p>
+    <p>Pads open gates of the same color while something heavy sits on them. <span style="color:#5ee7ff">Cyan fields</span> let only P1 through, <span style="color:#ff9f1c">orange fields</span> only P2. You can stand on each other's heads. <b>Both</b> players must reach the door.</p>
+    <p>Blocks are limited from room 2 on. If you get stuck or waste a block, press <kbd>R</kbd> and try a new plan.</p>
+    <p class="small">⭐ Clear = 1 star · beat ★★ time = 2 · beat ★★★ time = 3. Stars open new rooms and rewards on the <b>Star Road</b>. Come back every day for the <b>Daily Challenge</b>.</p>
     <button id="howto-ok" class="big">Got it ▸</button>
   </section>
 
   <section id="levels" class="screen hidden panel wide">
     <div class="lv-head">
       <div><div class="small">TEAM</div><div class="team-name" id="lv-team"></div><div class="rank" id="lv-rank"></div></div>
-      <div class="stat"><div class="small">STARS</div><div id="lv-stars"></div></div>
+      <div class="stat"><div class="small">STARS</div><div id="lv-stars"></div><div class="tiny" id="lv-stars-sub"></div></div>
+      <div class="stat"><div class="small">DAILY STREAK</div><div id="lv-streak"></div></div>
       <div class="stat"><div class="small">CO-OP SCORE</div><div id="lv-score"></div></div>
     </div>
-    <div class="goal">Next goal: <span id="lv-goal"></span> <span class="small">(Enter)</span></div>
+    <div class="road-wrap"><div id="road"></div><div id="road-next" class="small"></div></div>
+    <div id="daily" class="daily"></div>
+    <div class="tabs"><button id="tab-normal" class="tab on">Rooms</button><button id="tab-mirror" class="tab">🪞 Mirror World</button></div>
+    <div class="goal">Next goal: <span id="lv-goal"></span></div>
     <div id="level-grid"></div>
     <div class="lv-foot">
       <div class="hall-wrap"><h3>Hall of Teams (this computer)</h3><ol id="hall"></ol></div>
@@ -81,7 +86,10 @@
     <div id="cl-best" class="best"></div>
     <div id="cl-targets" class="small"></div>
     <div id="cl-stats" class="small"></div>
+    <div class="cl-road"><div class="cl-road-top"><span id="cl-road-num"></span><span id="cl-road-label"></span></div><div class="cl-road-bar"><div id="cl-road-fill"></div></div></div>
+    <div id="cl-unlock"></div>
     <div id="cl-total" class="total"></div>
+    <div id="cl-back" class="back"></div>
     <div class="row"><button id="cl-next" class="big">Next room (Enter)</button><button id="cl-retry">Go for 3★ (R)</button><button id="cl-levels">Rooms (Esc)</button></div>
   </section>
 </div>

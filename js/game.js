@@ -31,11 +31,14 @@ const KEYS = {
 
 // ---------- Room ----------
 class Room {
-  constructor(index, onClear) {
+  constructor(index, onClear, opts = {}) {
     this.index = index;
     this.def = LEVELS[index];
     this.onClear = onClear;
-    this.grid = this.def.map.map(r => r.split(''));
+    this.opts = opts;
+    this.grav = CONFIG.gravity * (opts.gravityMult || 1);
+    this.life = this.def.lifetime || CONFIG.builder.lifetime;
+    this.grid = this.def.map.map(r => (opts.mirror ? r.split('').reverse() : r.split('')));
     this.crates = []; this.platforms = []; this.particles = []; this.texts = [];
     this.pads = []; this.gates = []; this.spikes = []; this.door = null;
     this.spawns = {};
@@ -49,8 +52,9 @@ class Room {
       else if (ch === 'D') { this.door = { c, r, x: c * T - 8, y: (r - 1) * T, w: T + 16, h: 2 * T }; this.grid[r][c] = '.'; }
     }
     this.channels = { p: false, q: false };
-    this.builder = new Player('builder', this.spawns['1']);
-    this.breaker = new Player('breaker', this.spawns['2']);
+    this.builder = new Player('builder', this.spawns['1'], opts.swap);
+    this.breaker = new Player('breaker', this.spawns['2'], opts.swap);
+    this.cos = opts.cosmetics || {};
     this.players = [this.builder, this.breaker];
     this.charges = this.def.charges;
     this.time = 0; this.started = false; this.cleared = false;
@@ -63,21 +67,23 @@ class Room {
     if (r >= CONFIG.rows) return '.';
     return this.grid[r][c];
   }
-  isSolidTile(c, r) {
+  isSolidTile(c, r, who) {
     const ch = this.tileAt(c, r);
     if (SOLID_CH[ch]) return true;
+    if (ch === 'b') return who !== 'builder';
+    if (ch === 'k') return who !== 'breaker';
     if (ch === 'g' || ch === 'h') { const g = this.gates.find(g => g.c === c && g.r === r); return g && !g.open; }
     return false;
   }
   // Solid rectangles touching an area (tiles + closed gates)
-  tileRects(x, y, w, h) {
+  tileRects(x, y, w, h, who) {
     const out = [];
     const c0 = Math.floor(x / T), c1 = Math.floor((x + w - 0.001) / T), r0 = Math.floor(y / T), r1 = Math.floor((y + h - 0.001) / T);
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (this.isSolidTile(c, r)) out.push({ x: c * T, y: r * T, w: T, h: T });
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (this.isSolidTile(c, r, who)) out.push({ x: c * T, y: r * T, w: T, h: T });
     return out;
   }
   rectFree(rect, ignore) {
-    if (this.tileRects(rect.x, rect.y, rect.w, rect.h).length) return false;
+    if (this.tileRects(rect.x, rect.y, rect.w, rect.h, 'crate').length) return false;
     for (const c of this.crates) if (c !== ignore && overlap(rect, c)) return false;
     return true;
   }
@@ -116,9 +122,9 @@ class Room {
 
     // platforms
     for (const p of this.platforms) p.t += dt;
-    const expired = this.platforms.filter(p => p.t >= CONFIG.builder.lifetime);
+    const expired = this.platforms.filter(p => p.t >= this.life);
     if (expired.length) { expired.forEach(p => this.addParticles(p.x + p.w / 2, p.y, 8, '#5ee7ff', 120, 40)); SFX.vanish(); }
-    this.platforms = this.platforms.filter(p => p.t < CONFIG.builder.lifetime);
+    this.platforms = this.platforms.filter(p => p.t < this.life);
 
     for (const pl of this.players) pl.update(dt, this);
     for (const c of this.crates) c.update(dt, this);
@@ -159,6 +165,7 @@ class Room {
       if (ch === '#') this.drawWall(ctx, c, r);
       else if (ch === 'X') this.drawCracked(ctx, x, y, c, r);
       else if (ch === '^') this.drawSpike(ctx, x, y);
+      else if (ch === 'b' || ch === 'k') this.drawField(ctx, x, y, ch, now);
     }
     for (const g of this.gates) this.drawGate(ctx, g, now);
     for (const pad of this.pads) this.drawPad(ctx, pad);
@@ -189,6 +196,14 @@ class Room {
     ctx.moveTo(x + 18, y + 18); ctx.lineTo(x + 32, y + 24 - s * 3);
     ctx.stroke();
   }
+  drawField(ctx, x, y, ch, now) {
+    const col = ch === 'b' ? '94,231,255' : '255,159,28';
+    ctx.fillStyle = `rgba(${col},0.16)`; ctx.fillRect(x, y, T, T);
+    ctx.strokeStyle = `rgba(${col},0.7)`; ctx.lineWidth = 2;
+    const o = (now * 30) % 10;
+    for (let i = -T; i < T; i += 10) { ctx.beginPath(); ctx.moveTo(x + Math.max(0, i + o), y + Math.max(0, -(i + o))); ctx.lineTo(x + Math.min(T, i + o + T), y + Math.min(T, T - (i + o))); ctx.stroke(); }
+    ctx.fillStyle = `rgba(${col},0.9)`; ctx.fillRect(x + T / 2 - 1, y, 2, T);
+  }
   drawSpike(ctx, x, y) {
     ctx.fillStyle = '#e8e8f0';
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(x + i * 10, y + T); ctx.lineTo(x + i * 10 + 5, y + T * 0.45); ctx.lineTo(x + i * 10 + 10, y + T); ctx.fill(); }
@@ -211,11 +226,11 @@ class Room {
     ctx.globalAlpha = 1;
   }
   drawPlatform(ctx, p, now) {
-    const left = CONFIG.builder.lifetime - p.t;
+    const left = this.life - p.t;
     if (left < CONFIG.builder.blinkAt && Math.floor(now * 10) % 2 === 0) ctx.globalAlpha = 0.35;
     ctx.fillStyle = '#5ee7ff'; ctx.fillRect(p.x, p.y, p.w, p.h);
     ctx.fillStyle = '#c8f7ff'; ctx.fillRect(p.x, p.y, p.w, 4);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p.x, p.y + p.h - 3, p.w * (left / CONFIG.builder.lifetime), 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(p.x, p.y + p.h - 3, p.w * (left / this.life), 3);
     ctx.globalAlpha = 1;
   }
   drawDoor(ctx, now) {
@@ -232,12 +247,13 @@ class Room {
 // ---------- Bodies ----------
 // Shared axis-separated mover. opts.oneWay: rects you can land on from above only. opts.solids: extra full-solid rects.
 function moveBody(room, b, dx, dy, solids, oneWay, inset = 0) {
+  const who = b.kind || 'crate';
   b.hitWall = 0; const wasGround = b.grounded; b.grounded = false; b.hitCeil = false;
   // X
   if (dx) {
     b.x += dx;
     const box = { x: b.x, y: b.y, w: b.w, h: b.h };
-    const rs = room.tileRects(box.x, box.y, box.w, box.h).concat(solids.filter(s => overlap(box, s)));
+    const rs = room.tileRects(box.x, box.y, box.w, box.h, who).concat(solids.filter(s => overlap(box, s)));
     for (const r of rs) {
       if (!overlap({ x: b.x, y: b.y, w: b.w, h: b.h }, r)) continue;
       if (dx > 0) { b.x = r.x - b.w; b.hitWall = 1; } else { b.x = r.x + r.w; b.hitWall = -1; }
@@ -247,7 +263,7 @@ function moveBody(room, b, dx, dy, solids, oneWay, inset = 0) {
   const prevBottom = b.y + b.h;
   b.y += dy;
   const vbox = { x: b.x + inset, y: b.y, w: b.w - inset * 2, h: b.h };
-  const rs = room.tileRects(vbox.x, vbox.y, vbox.w, vbox.h).concat(solids.filter(s => overlap(vbox, s)));
+  const rs = room.tileRects(vbox.x, vbox.y, vbox.w, vbox.h, who).concat(solids.filter(s => overlap(vbox, s)));
   for (const r of rs) {
     if (!overlap({ x: b.x + inset, y: b.y, w: b.w - inset * 2, h: b.h }, r)) continue;
     if (dy >= 0 && prevBottom <= r.y + 1) { b.y = r.y - b.h; b.grounded = true; }
@@ -262,11 +278,18 @@ function moveBody(room, b, dx, dy, solids, oneWay, inset = 0) {
 
 class Crate {
   constructor(x, y) { this.x = x; this.y = y; this.w = CONFIG.crateSize; this.h = T; this.vy = 0; this.grounded = true; }
-  tryPush(room, dx) {
+  tryPush(room, dx, pusher) {
     const ox = this.x;
     const others = room.crates.filter(c => c !== this);
     const target = { x: this.x + dx, y: this.y, w: this.w, h: this.h };
-    if (room.tileRects(target.x, target.y, target.w, target.h).length) {
+    // the other player standing in the way blocks the crate
+    if (room.players.some(p => p !== pusher && p.alive && overlap(target, { x: p.x, y: p.y + 4, w: p.w, h: p.h - 8 }))) return 0;
+    if (room.tileRects(target.x, target.y, target.w, target.h, 'crate').length) {
+      // small ledge (a platform placed a bit low)? step up onto it
+      if (this.grounded) for (let up = 4; up <= 20; up += 4) {
+        const t2 = { x: target.x, y: target.y - up, w: this.w, h: this.h };
+        if (!room.tileRects(t2.x, t2.y, t2.w, t2.h, 'crate').length && !others.some(o => overlap(t2, o))) { this.x = t2.x; this.y = t2.y; return this.x - ox; }
+      }
       // slide flush against the wall
       moveBody(room, this, dx, 0, others, []);
       this.grounded = true;
@@ -275,7 +298,7 @@ class Crate {
     return this.x - ox;
   }
   update(dt, room) {
-    this.vy = Math.min(this.vy + CONFIG.gravity * dt, CONFIG.maxFall);
+    this.vy = Math.min(this.vy + room.grav * dt, CONFIG.maxFall);
     const others = room.crates.filter(c => c !== this);
     const oneWay = room.platforms.concat(room.players.filter(p => p.alive).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })));
     const wasGround = this.grounded;
@@ -297,16 +320,17 @@ class Crate {
 }
 
 class Player {
-  constructor(kind, spawn) {
-    this.kind = kind; this.spawn = spawn; this.keys = KEYS[kind];
+  constructor(kind, spawn, swap) {
+    this.kind = kind; this.spawn = spawn; this.keys = KEYS[swap ? (kind === 'builder' ? 'breaker' : 'builder') : kind];
+    this.label = this.keys === KEYS.builder ? 'P1' : 'P2';
     this.w = CONFIG.playerW; this.h = CONFIG.playerH;
     this.color = kind === 'builder' ? '#5ee7ff' : '#ff9f1c';
     this.reset();
   }
   reset() {
-    this.x = this.spawn.x; this.y = this.spawn.y; this.vx = 0; this.vy = 0;
+    this.x = this.spawn.x; this.y = this.spawn.y; this.vx = 0; this.vy = 0; this.lastGroundY = this.y + this.h;
     this.facing = this.kind === 'builder' ? 1 : 1; this.grounded = false; this.alive = true; this.deadT = 0;
-    this.coyote = 0; this.buffer = 0; this.cool = 0; this.pushing = false; this.squash = 0; this.punchT = 0; this.inDoor = false;
+    this.coyote = 0; this.buffer = 0; this.cool = 0; this.pushing = false; this.pendingBuild = false; this.squash = 0; this.punchT = 0; this.inDoor = false;
   }
   partner(room) { return this === room.builder ? room.breaker : room.builder; }
   die(room, cause) {
@@ -337,14 +361,16 @@ class Player {
     if (ctl && Input.consume(k.jump)) this.buffer = CONFIG.jumpBuffer; else this.buffer -= dt;
     if (this.buffer > 0 && this.coyote > 0) { this.vy = -CONFIG.jumpVel; this.coyote = 0; this.buffer = 0; this.squash = -0.25; SFX.jump(this.kind === 'builder'); }
     if (!Input.down[k.jump] && this.vy < 0) this.vy *= Math.pow(CONFIG.jumpCut, dt * 20);
-    this.vy = Math.min(this.vy + CONFIG.gravity * dt, CONFIG.maxFall);
+    this.vy = Math.min(this.vy + room.grav * dt, CONFIG.maxFall);
 
     // power
     this.cool -= dt; this.punchT = Math.max(0, this.punchT - dt);
-    if (ctl && Input.consume(k.power) && this.cool <= 0) {
-      if (this.kind === 'builder') this.build(room); else this.smash(room);
+    if (ctl && Input.consume(k.power)) {
+      if (this.kind === 'builder') { if (this.cool > 0 && !this.grounded) this.pendingBuild = true; else if (this.cool <= 0) this.build(room); }
+      else if (this.cool <= 0) this.smash(room);
     }
 
+    if (this.pendingBuild) { if (this.grounded || !this.alive) this.pendingBuild = false; else if (this.vy >= 0 && this.cool <= 0) this.build(room, true); }
     // movement & collision
     const other = this.partner(room);
     const oneWay = room.platforms.slice();
@@ -358,13 +384,13 @@ class Player {
         if (!overlap(probe, c)) continue;
         if (c.y >= this.y + this.h - 6) continue; // standing on it
         const need = dx > 0 ? (this.x + this.w + dx) - c.x : (this.x + dx) - (c.x + c.w);
-        const moved = c.tryPush(room, need);
+        const moved = c.tryPush(room, need, this);
         if (moved !== 0) { this.pushing = true; room.stats.pushes++; if (Math.random() < 0.15) SFX.push(); }
       }
     }
     moveBody(room, this, dx, this.vy * dt, room.crates, oneWay);
     if (this.hitWall) this.vx = 0;
-    if (this.grounded) { if (this.justLanded && this.vy > 200) { this.squash = 0.25; SFX.land(); } this.vy = 0; }
+    if (this.grounded) { if (this.justLanded && this.vy > 200) { this.squash = 0.25; SFX.land(); } this.vy = 0; this.lastGroundY = this.y + this.h; }
     if (this.hitCeil) this.vy = 0;
     this.squash *= Math.pow(0.001, dt);
 
@@ -374,12 +400,16 @@ class Player {
     }
     if (this.y > VH + 20) { this.die(room, 'fall'); return; }
   }
-  build(room) {
+  build(room, force) {
     const B = CONFIG.builder;
     if (this.grounded) { room.floatText(this.x + this.w / 2, this.y - 6, 'Jump first!', '#5ee7ff'); SFX.fizzle(); room.stats.fizzles++; this.cool = 0.15; return; }
+    // pressed while still rising: place it at the top of the jump
+    if (this.vy < 0 && !force) { this.pendingBuild = true; return; }
+    this.pendingBuild = false;
     if (room.charges <= 0) { room.floatText(this.x + this.w / 2, this.y - 6, 'No blocks left (R = retry)', '#ff6b6b'); SFX.fizzle(); room.stats.fizzles++; this.cool = 0.3; return; }
     const pw = B.widthTiles * T, feet = this.y + this.h;
-    const top = Math.ceil(feet / B.snap) * B.snap;
+    // just walked off a ledge (or dropping back to it)? build level with the ground you left
+    let top = (feet > this.lastGroundY && feet - this.lastGroundY <= 24) ? this.lastGroundY : Math.ceil(feet / B.snap) * B.snap;
     const cx = Math.round((this.x + this.w / 2) / B.snap) * B.snap;
     const other = this.partner(room);
     let placed = null;
@@ -442,9 +472,17 @@ class Player {
       ctx.fillStyle = '#ffbf69'; ctx.beginPath(); ctx.arc(x + w / 2 + this.facing * (w / 2 + px - 4), y + h * 0.62, 8, 0, 7); ctx.fill();
       ctx.strokeStyle = '#7a4a12'; ctx.lineWidth = 2; ctx.stroke();
     }
+    const cos = room.cos;
+    if (cos.shades) { ctx.fillStyle = '#111'; ctx.fillRect(ex - 10, y + 10, 20, 6); ctx.fillRect(ex - 10, y + 10, 20, 2); }
+    if (cos.gold) { ctx.strokeStyle = `rgba(255,214,10,${0.6 + 0.4 * Math.sin(now * 5)})`; ctx.lineWidth = 2; roundRect(ctx, x - 1, y - 1, w + 2, h + 2, 9); ctx.stroke(); }
+    if (cos.crown) {
+      const cy = y - (this.kind === 'builder' ? 8 : 2), cx = x + w / 2;
+      ctx.fillStyle = '#ffd60a'; ctx.beginPath(); ctx.moveTo(cx - 9, cy); ctx.lineTo(cx - 9, cy - 8); ctx.lineTo(cx - 4, cy - 4); ctx.lineTo(cx, cy - 10); ctx.lineTo(cx + 4, cy - 4); ctx.lineTo(cx + 9, cy - 8); ctx.lineTo(cx + 9, cy); ctx.fill();
+    }
+    if (cos.trail && Math.abs(this.vx) > 60 && Math.random() < 0.5) room.particles.push({ x: this.x + this.w / 2 - this.facing * 12, y: this.y + this.h - 6 - Math.random() * 20, vx: 0, vy: 0, life: 0.35, t: 0, color: cos.gold ? '#ffd60a' : this.color, s: 4 });
     // label
     ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = this.color;
-    ctx.fillText(this.kind === 'builder' ? 'P1' : 'P2', this.x + this.w / 2, y - (this.kind === 'builder' ? 10 : 4));
+    ctx.fillText(this.label, this.x + this.w / 2, y - (cos.crown ? 22 : this.kind === 'builder' ? 10 : 4));
   }
 }
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }

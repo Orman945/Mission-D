@@ -1,6 +1,6 @@
 // All balance constants live here. Tune these after playtests; nothing else needs to change.
 const CONFIG = {
-  version: '0.1.0',
+  version: '0.2.0',
   tile: 40, cols: 32, rows: 18,
   // Movement (pixels / second)
   gravity: 2200,
@@ -35,7 +35,7 @@ const CONFIG = {
   doorHold: 0.2,         // both players inside the door for this long = room clear
   // Scoring: 1 star = clear, 2 = under silver time, 3 = under gold time (per room, in levels.js)
   starPoints: 100,
-  ranks: [ [0,'Strangers'], [5,'Roommates'], [10,'Partners'], [16,'Dream Team'], [22,'Power Couple'], [27,'Legends'], [30,'Perfect Sync'] ],
+  ranks: [ [0,'Strangers'], [4,'Roommates'], [9,'Partners'], [15,'Dream Team'], [22,'Power Couple'], [30,'Perfect Sync'], [45,'Mirror Masters'], [60,'Legends'] ],
   analyticsCap: 3000,
   storageKey: 'splitpowers.v1'
 };
