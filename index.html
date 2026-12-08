@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Split Powers · OYO Studios</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Split Powers: a 2-player co-op puzzle platformer on one keyboard. One builds, one breaks. Every room needs both.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='2' y='8' width='13' height='18' rx='4' fill='%235ee7ff'/><rect x='17' y='8' width='13' height='18' rx='4' fill='%23ff9f1c'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <section id="title" class="screen">
+    <div class="logo"><span class="b">SPLIT</span><span class="k">POWERS</span></div>
+    <p class="tag">One keyboard. Two players. One builds, one breaks.<br>Every room needs <b>both</b> of you.</p>
+    <div class="duo">
+      <div class="card b"><div class="who">P1 · BUILDER</div><div class="keys"><kbd>W</kbd><br><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><div>S = place a platform</div></div>
+      <div class="card k"><div class="who">P2 · BREAKER</div><div class="keys"><kbd>↑</kbd><br><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div><div>↓ = smash · walk = push</div></div>
+    </div>
+    <button id="play-btn" class="big">Play together ▸</button>
+    <p class="small">Grab a friend, share the keyboard. Press Enter.</p>
+    <p class="studio">OYO Studios · v<span id="ver"></span></p>
+  </section>
+
+  <section id="teams" class="screen hidden panel">
+    <h2>Name your team</h2>
+    <p class="small">Each pair of players gets its own stars and best times.</p>
+    <form id="team-form"><input id="team-name" maxlength="18" placeholder="e.g. Omer &amp; Noa" autocomplete="off"><button class="big" type="submit">Start ▸</button></form>
+    <div id="team-list-wrap"><h3>Or continue as</h3><div id="team-list"></div></div>
+  </section>
+
+  <section id="howto" class="screen hidden panel">
+    <h2>How to play</h2>
+    <div class="duo">
+      <div class="card b"><div class="who">P1 · BUILDER (left hand)</div>
+        <p><kbd>A</kbd> <kbd>D</kbd> move · <kbd>W</kbd> jump</p>
+        <p><kbd>S</kbd> <b>in the air</b>: place a glowing platform under your feet. It lasts 7 seconds. Each room gives you a few blocks.</p>
+        <p>Your partner can stand on your platforms. Place them <b>low</b> so they can follow.</p></div>
+      <div class="card k"><div class="who">P2 · BREAKER (right hand)</div>
+        <p><kbd>←</kbd> <kbd>→</kbd> move · <kbd>↑</kbd> jump</p>
+        <p><kbd>↓</kbd> SMASH cracked blocks in front of you (or under you).</p>
+        <p>Walk into crates to <b>push</b> them. Only you are strong enough.</p></div>
+    </div>
+    <p>Pads open gates of the same color while something heavy sits on them. You can stand on each other's heads. <b>Both</b> players must reach the door.</p>
+    <p class="small">⭐ Clear a room = 1 star. Beat the silver time = 2. Beat the gold time = 3. <kbd>R</kbd> retries a room, <kbd>Esc</kbd> pauses.</p>
+    <button id="howto-ok" class="big">Got it ▸</button>
+  </section>
+
+  <section id="levels" class="screen hidden panel wide">
+    <div class="lv-head">
+      <div><div class="small">TEAM</div><div class="team-name" id="lv-team"></div><div class="rank" id="lv-rank"></div></div>
+      <div class="stat"><div class="small">STARS</div><div id="lv-stars"></div></div>
+      <div class="stat"><div class="small">CO-OP SCORE</div><div id="lv-score"></div></div>
+    </div>
+    <div class="goal">Next goal: <span id="lv-goal"></span> <span class="small">(Enter)</span></div>
+    <div id="level-grid"></div>
+    <div class="lv-foot">
+      <div class="hall-wrap"><h3>Hall of Teams (this computer)</h3><ol id="hall"></ol></div>
+      <div class="btns">
+        <button id="howto-btn">❓ How to play</button>
+        <button id="switch-team">👥 Switch team</button>
+        <button id="mute-btn">🔊 Sound on</button>
+        <button id="export-btn" title="For OYO playtests">📤 Export playtest log</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" class="screen hidden panel small-panel">
+    <h2>Paused</h2>
+    <button id="pa-resume" class="big">Resume (Esc)</button>
+    <button id="pa-restart">Restart room (R)</button>
+    <button id="pa-levels">Level select</button>
+  </section>
+
+  <section id="clear" class="screen hidden panel small-panel">
+    <h2 id="cl-title"></h2>
+    <div id="cl-stars" class="stars"></div>
+    <div class="cl-time" id="cl-time"></div>
+    <div id="cl-best" class="best"></div>
+    <div id="cl-targets" class="small"></div>
+    <div id="cl-stats" class="small"></div>
+    <div id="cl-total" class="total"></div>
+    <div class="row"><button id="cl-next" class="big">Next room (Enter)</button><button id="cl-retry">Go for 3★ (R)</button><button id="cl-levels">Rooms (Esc)</button></div>
+  </section>
+</div>
+<div id="too-small" class="hidden">Split Powers is a desktop game for 2 players on one keyboard. Please open it on a computer.</div>
+<script src="js/config.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+<script>document.getElementById('ver').textContent = CONFIG.version;</script>
+</body>
+</html>
